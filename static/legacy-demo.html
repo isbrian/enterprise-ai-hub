@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>舊系統頁面（模擬）— 訂單查詢</title>
+<style>
+  body { font-family: "Microsoft JhengHei", sans-serif; margin: 2rem; background: #f9fafb; }
+  table { border-collapse: collapse; background: #fff; }
+  td, th { border: 1px solid #9ca3af; padding: .4rem .8rem; }
+  .note { color: #6b7280; }
+</style>
+</head>
+<body>
+<h1>訂單查詢（模擬既有系統頁面）</h1>
+<p class="note">此頁模擬 VB.NET/Java + jQuery 存量系統：不改舊頁面邏輯，只在頁尾加一行 script，
+AI 元件即嵌入運作。正式導入時舊頁面若已載入 jQuery，元件會自動改用 jQuery ajax。</p>
+<table>
+  <tr><th>訂單編號</th><th>據點</th><th>SKU</th><th>數量</th><th>狀態</th></tr>
+  <tr><td>SO-1001</td><td>branch-a</td><td>SKU-001</td><td>12</td><td>已出貨</td></tr>
+  <tr><td>SO-1002</td><td>branch-b</td><td>SKU-003</td><td>5</td><td>處理中</td></tr>
+</table>
+<hr>
+<!-- 漸進式導入：舊系統只需加這一行 -->
+<script src="/static/ai-widget.js" data-api-base=""></script>
+</body>
+</html>

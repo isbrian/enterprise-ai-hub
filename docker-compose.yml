@@ -1,0 +1,84 @@
+# 企業營運智慧中台 — Docker Compose
+# 啟動：docker compose up --build
+# 骨架狀態：api/predictor 用 in-memory 合成資料；db/redis 為正式版預留，
+# 已接 healthcheck 與環境變數，但應用層尚未改讀 DB（見 README 驗證邊界）。
+services:
+  api:
+    build: .
+    container_name: eaih-api
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DATABASE_URL: postgresql://eaih:${POSTGRES_PASSWORD:-eaih-dev-only}@db:5432/eaih
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  predictor:
+    build: .
+    container_name: eaih-predictor
+    command: ["uvicorn", "app.predictor_main:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql://eaih:${POSTGRES_PASSWORD:-eaih-dev-only}@db:5432/eaih
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: eaih-db
+    environment:
+      POSTGRES_DB: eaih
+      POSTGRES_USER: eaih
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eaih-dev-only}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - eaih-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eaih -d eaih"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: eaih-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - eaih-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  eaih-db-data:
+  eaih-redis-data:

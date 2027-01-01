@@ -1,0 +1,2 @@
+# 測試用：starlette.testclient 需要的 HTTP client（starlette 1.11 起建議 httpx2）
+httpx2>=2.0,<3.0

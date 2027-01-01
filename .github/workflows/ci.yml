@@ -1,0 +1,71 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Compile check
+        run: python -m compileall -q app scripts tests
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: AI eval gate
+        run: python scripts/run_eval.py
+      - name: Backtest gate
+        run: python scripts/backtest.py --skus 12 --test-days 60
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Audit production dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-fund
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Verify built static/admin matches committed files
+        run: |
+          git status --porcelain -- static/admin
+          test -z "$(git status --porcelain -- static/admin)"
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build Docker image
+        run: docker build -t enterprise-ai-hub:ci .

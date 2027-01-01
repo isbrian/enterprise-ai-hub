@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>企業營運智慧中台 — 管理後台（骨架）</title>
+<style>
+  body { font-family: system-ui, "Microsoft JhengHei", sans-serif; margin: 2rem; color: #1f2937; }
+  h1 { font-size: 1.4rem; } section { margin: 1.5rem 0; }
+  .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 1rem; }
+  pre { background: #f3f4f6; padding: .75rem; overflow: auto; font-size: .85rem; }
+  input, button { font-size: 1rem; padding: .4rem .6rem; }
+  .note { color: #6b7280; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>企業營運智慧中台 — 管理後台（骨架）</h1>
+<p class="note">合成資料 demo。正式版規劃 Vue 3 後台（儀表板／預測／工單／評測），此頁為無 CDN 依賴的 API 驗證骨架。</p>
+
+<section class="card">
+  <h2>服務狀態</h2>
+  <pre id="health">載入中…</pre>
+</section>
+
+<section class="card">
+  <h2>需求預測 / 缺貨風險</h2>
+  <label>據點 <input id="branch" value="branch-a" size="10"></label>
+  <label>SKU <input id="sku" value="SKU-001" size="10"></label>
+  <button id="btn-forecast">查預測</button>
+  <button id="btn-risk">查缺貨風險</button>
+  <pre id="predict-out"></pre>
+</section>
+
+<section class="card">
+  <h2>AI 助理（Agent / RAG）</h2>
+  <input id="msg" size="48" value="B 據點 SKU-003 未來缺貨風險如何？">
+  <button id="btn-agent">送出</button>
+  <pre id="agent-out"></pre>
+</section>
+
+<section class="card">
+  <h2>待核准工單</h2>
+  <button id="btn-tickets">重新整理</button>
+  <pre id="tickets-out"></pre>
+</section>
+
+<section class="card">
+  <h2>ETL 匯入 / 文件抽取</h2>
+  <p class="note">範例內嵌於本頁（合成資料）：orders.csv 含故意錯誤列與重複主鍵，
+  匯入後看隔離清單與去重數；發票抽取看結構化欄位與信心分數。</p>
+  <button id="btn-etl">匯入範例 orders.csv</button>
+  <button id="btn-etl-jobs">查匯入工作</button>
+  <button id="btn-extract">抽取範例發票</button>
+  <button id="btn-extract-queue">查人工確認佇列</button>
+  <pre id="etl-out"></pre>
+</section>
+
+<script>
+async function call(path, options) {
+  const res = await fetch(path, options);
+  return { status: res.status, requestId: res.headers.get("X-Request-Id"), body: await res.json() };
+}
+function show(id, data) { document.getElementById(id).textContent = JSON.stringify(data, null, 2); }
+const post = (path, payload) => call(path, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+});
+
+call("/health").then(r => show("health", r.body));
+document.getElementById("btn-forecast").onclick = async () => {
+  const r = await post("/predict/demand", {
+    branch: document.getElementById("branch").value,
+    sku: document.getElementById("sku").value, horizon: 14
+  });
+  show("predict-out", r.body);
+};
+document.getElementById("btn-risk").onclick = async () => {
+  const r = await post("/predict/stockout-risk", {
+    branch: document.getElementById("branch").value,
+    sku: document.getElementById("sku").value
+  });
+  show("predict-out", r.body);
+};
+document.getElementById("btn-agent").onclick = async () => {
+  const r = await post("/agent/run", { message: document.getElementById("msg").value });
+  show("agent-out", r.body);
+};
+document.getElementById("btn-tickets").onclick = async () => {
+  const r = await call("/tickets?status=pending_approval");
+  show("tickets-out", r.body);
+};
+
+const SAMPLE_ORDERS_CSV = [
+  "order_id,date,branch,sku,qty,unit_price,amount",
+  "ORD-1001,2026-12-01,branch-a,SKU-001,10,12000,120000",
+  "ORD-1002,2026-13-40,branch-a,SKU-001,2,12000,24000",
+  "ORD-1001,2026-12-01,branch-a,SKU-001,10,12000,120000"
+].join("\n");
+const SAMPLE_INVOICE = [
+  "統一發票", "發票號碼：AB-12345678", "開立日期：2026-12-21",
+  "據點：branch-b", "品號：SKU-003", "數量：2", "單價：NT$ 42,500",
+  "小計：NT$ 85,000", "稅額：NT$ 4,250", "總計：NT$ 89,250"
+].join("\n");
+const toBase64 = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+document.getElementById("btn-etl").onclick = async () => {
+  const r = await post("/etl/import", {
+    filename: "orders.csv", kind: "orders",
+    content_base64: toBase64(SAMPLE_ORDERS_CSV)
+  });
+  show("etl-out", r.body);
+};
+document.getElementById("btn-etl-jobs").onclick = async () => {
+  show("etl-out", (await call("/etl/jobs")).body);
+};
+document.getElementById("btn-extract").onclick = async () => {
+  const r = await post("/extract/document", { doc_type: "invoice", text: SAMPLE_INVOICE });
+  show("etl-out", r.body);
+};
+document.getElementById("btn-extract-queue").onclick = async () => {
+  show("etl-out", (await call("/extract/queue")).body);
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# 執行依賴（骨架核心邏輯只用 stdlib + numpy 降級路徑；以下為服務與正式模型路徑）
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+pydantic>=2.7,<3.0
+numpy>=1.26,<3.0
+scikit-learn>=1.5,<2.0
+openpyxl>=3.1,<4.0
+pypdf>=4.2,<8.0
